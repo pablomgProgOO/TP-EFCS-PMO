@@ -57,7 +57,7 @@ void setup() {
     setupDisplay();
     setupMatrix();
     //setupServo();
-    displayDashes();   // coffre pas encore enregistré
+    displayDashes();
 
     // Réseau ensuite : WiFi, puis heure NTP, puis Firebase
     connectToWiFi();
@@ -67,7 +67,7 @@ void setup() {
 
 void loop() {
     updateMatrix();
-    updateButtonB();   // obligatoire : c'est cette fonction qui lit le bouton B
+    updateButtonB();
     const bool buttonAPressed = handleButtonAPress();
     const bool buttonBPressed = handleButtonBPress();
     if (buttonBPressed) {
