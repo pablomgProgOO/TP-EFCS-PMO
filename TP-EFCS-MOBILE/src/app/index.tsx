@@ -1,17 +1,11 @@
-import { Text, View, StyleSheet } from "react-native";
+import { Redirect } from "expo-router";
+import { useAuth } from "../hooks/useAuth";
 
 export default function Index() {
-  return (
-    <View style={styles.container}>
-      <Text>Edit src/app/index.tsx to edit this screen.</Text>
-    </View>
-  );
-}
+  const { isAuthenticated } = useAuth();
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
+  // Tant que Firebase n'a pas répondu, on n'affiche rien (le _layout montre le chargement)
+  if (isAuthenticated === undefined) return null;
+
+  return <Redirect href={isAuthenticated ? "/coffres" : "/login"} />;
+}
