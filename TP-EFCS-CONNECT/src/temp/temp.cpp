@@ -1,9 +1,9 @@
 #include <DHT.h>
-#include "temp.h"
+#include "temp/temp.h"
 
 
 const int DHT_PIN = 4;
-#define DHT_TYPE DHT22;
+const uint8_t DHT_TYPE = DHT22;
 
 static DHT dht(DHT_PIN, DHT_TYPE);
 
@@ -12,5 +12,10 @@ void tempInit() {
 }
 
 float tempLire() {
-  return dht.readTemperature();
+  float temperature = dht.readTemperature();
+  if (isnan(temperature)) {
+    Serial.println("Erreur de lecture du capteur DHT22");
+    return NAN;
+  }
+  return temperature;
 }

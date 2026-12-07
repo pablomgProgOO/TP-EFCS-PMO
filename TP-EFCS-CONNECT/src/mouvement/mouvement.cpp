@@ -1,7 +1,7 @@
-#include "mouvement.h"
+#include "mouvement/mouvement.h"
 #define MOUVEMENT_PIN 35
 
-static const unsigned long TEMPS_CHAUFFE_MS = 30000;
+static const unsigned long TEMPS_CHAUFFE_MS = 5000;
 static int dernierEtat = LOW;
 static unsigned long tempsDemarrage = 0;
 

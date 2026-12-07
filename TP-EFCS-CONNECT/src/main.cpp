@@ -7,6 +7,10 @@
 #include "matrix/matrix.h"
 #include "servo/servo.h"
 #include "buttons/button.h"
+#include "temp/temp.h"
+#include "nfc/nfc.h"
+#include "mouvement/mouvement.h"
+#include "led/led.h"
 
 // La poignée de main SSL de la bibliothèque Firebase (BearSSL) dépasse la pile
 // par défaut de loop() (8 Ko) : "Stack canary watchpoint triggered (loopTask)".
@@ -26,6 +30,7 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
  */
 int cont = 0;
 int position = 0;
+String uidHex = "";
 // Connexion au WiFi (bloquant : se fait une seule fois au démarrage)
 static void connectToWiFi() {
     WiFi.begin(SSID, PASSWORD);
@@ -58,6 +63,11 @@ void setup() {
     setupMatrix();
     //setupServo();
     displayDashes();
+    setupLed();
+    tempInit();
+    mouvementInit();
+    nfcInit();
+
 
     // Réseau ensuite : WiFi, puis heure NTP, puis Firebase
     connectToWiFi();
@@ -67,6 +77,7 @@ void setup() {
 
 void loop() {
     updateMatrix();
+    updateLedBlink();
     updateButtonB();
     const bool buttonAPressed = handleButtonAPress();
     const bool buttonBPressed = handleButtonBPress();
@@ -79,4 +90,14 @@ void loop() {
         position++;
     }
     displayDigit(cont % 10, position % 4);
+    // N'affiche que si un badge a vraiment été lu (sinon le moniteur est inondé)
+    if (nfcLireUid(uidHex)) {
+        Serial.println("UID: " + uidHex);
+    }
+    if (mouvementNouveau()) {
+        Serial.println("Mouvement detecte !");
+        blinkRedLed(3);
+    }
+    whiteLedOn();
+    greenLedOn();
 }

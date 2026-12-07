@@ -1,7 +1,10 @@
-#include "nfc.h"
+#include "nfc/nfc.h"
 #include <Wire.h>
 #include <Adafruit_PN532.h>
 static Adafruit_PN532 nfc(-1, -1);
+
+// Faux si le PN532 n'a pas répondu au démarrage : on ne l'interroge alors jamais
+static bool nfcDisponible = false;
 
 void nfcInit()
 {
@@ -10,11 +13,10 @@ void nfcInit()
   uint32_t version = nfc.getFirmwareVersion();
   if (!version)
   {
-    Serial.println("PN532 introuvable !");
-    while (true)
-    {
-      delay(1000);
-    }
+    // On ne bloque pas : le reste du coffre (afficheur, Firestore...) doit démarrer
+    Serial.println("PN532 introuvable ! Verifier le branchement I2C et les interrupteurs du module.");
+    nfcDisponible = false;
+    return;
   }
 
   Serial.print("PN532 detecte, firmware v");
@@ -23,15 +25,21 @@ void nfcInit()
   Serial.println((version >> 8) & 0xFF);
 
   nfc.SAMConfig();
+  nfcDisponible = true;
 }
 
-bool nfcLireUid(String &uidHex, uint16_t timeoutMs)
+bool nfcLireUid(String &uidHex)
 {
+  if (!nfcDisponible)
+  {
+    return false;
+  }
+
   uint8_t uid[7];
   uint8_t uidLength;
 
   bool present = nfc.readPassiveTargetID(
-      PN532_MIFARE_ISO14443A, uid, &uidLength, timeoutMs);
+      PN532_MIFARE_ISO14443A, uid, &uidLength, 100);
 
   if (!present)
   {
