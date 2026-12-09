@@ -32,8 +32,10 @@ export default function CoffresScreen() {
         })
       );
       setCoffres(coffresAvecEtat);
-    } catch {
-      setErreur("Impossible de charger les coffres. Vérifiez votre connexion.");
+    } catch (e) {
+      console.error("Échec du chargement Firestore des coffres, états ou mesures.", e);
+      const detail = e instanceof Error && e.message ? e.message : "Erreur inconnue.";
+      setErreur(`Impossible de charger les coffres. ${detail}`);
     } finally {
       setRefreshing(false);
     }

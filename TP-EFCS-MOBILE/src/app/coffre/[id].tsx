@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
-import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { getCoffre, getDernieresMesures } from "../../services/coffresService";
 import { Coffre } from "../../types/coffre";
 import { Mesure } from "../../types/mesure";
@@ -52,6 +52,18 @@ export default function CoffreDetailsScreen() {
               <Text>
                 Limites : {coffre.tempMin} °C à {coffre.tempMax} °C
               </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  router.push({
+                    pathname: "/coffre/formulaire",
+                    params: { id: coffre.id },
+                  })
+                }
+                style={styles.editButton}
+              >
+                <Text style={styles.editButtonText}>Modifier</Text>
+              </Pressable>
               <Text style={styles.sectionTitle}>20 dernières mesures</Text>
             </>
           )}
@@ -84,6 +96,15 @@ const styles = StyleSheet.create({
   header: { gap: 8, marginBottom: 12 },
   name: { fontSize: 20, fontWeight: "600" },
   sectionTitle: { fontSize: 17, fontWeight: "600", marginTop: 8 },
+  editButton: {
+    alignSelf: "flex-start",
+    backgroundColor: "#2563eb",
+    borderRadius: 8,
+    marginTop: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  editButtonText: { color: "#fff", fontWeight: "600" },
   measure: { borderBottomWidth: 1, borderBottomColor: "#ddd", paddingVertical: 10 },
   alert: { color: "#b00020", fontWeight: "600" },
   error: { color: "#b00020" },

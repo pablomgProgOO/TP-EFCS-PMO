@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
+import Section from "../../components/Section";
 import { getBadges } from "../../services/badgesService";
 import { getBadgesInconnus } from "../../services/evenementsService";
 import { getCoffres } from "../../services/coffresService";
@@ -42,70 +43,81 @@ export default function BadgesScreen() {
   const nomsCoffres = new Map(coffres.map((coffre) => [coffre.id, coffre.nom]));
 
   return (
-    <FlatList
-      data={badges}
-      keyExtractor={(badge) => badge.uid}
-      contentContainerStyle={styles.list}
+    <ScrollView
+      contentContainerStyle={styles.container}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={charger} />}
-      ListHeaderComponent={
-        <View style={styles.header}>
-          {erreur && <Text style={styles.error}>{erreur}</Text>}
-          <Text style={styles.sectionTitle}>Badges inconnus</Text>
-          {badgesInconnus.length === 0 ? (
-            <Text style={styles.empty}>Aucun badge inconnu.</Text>
-          ) : (
-            badgesInconnus.map((badge) => (
+    >
+      {erreur && <Text style={styles.error}>{erreur}</Text>}
+
+      <Section title="Badges enregistrés">
+        {badges.length === 0 ? (
+          <Text style={styles.empty}>Aucun badge enregistré.</Text>
+        ) : (
+          badges.map((badge) => (
+            <Pressable
+              key={badge.uid}
+              accessibilityRole="button"
+              onPress={() =>
+                router.push({ pathname: "/badge/formulaire", params: { uid: badge.uid } })
+              }
+              style={styles.badge}
+            >
+              <Text style={styles.name}>{badge.nom}</Text>
+              <Text>UID : {badge.uid}</Text>
+              <Text>
+                Coffres autorisés :{" "}
+                {badge.coffres.map((id) => nomsCoffres.get(id) ?? id).join(", ") || "Aucun"}
+              </Text>
+              <Text>État : {badge.actif ? "Actif" : "Inactif"}</Text>
+            </Pressable>
+          ))
+        )}
+      </Section>
+
+      <Section title="Badges inconnus">
+        {badgesInconnus.length === 0 ? (
+          <Text style={styles.empty}>Aucun badge inconnu.</Text>
+        ) : (
+          badgesInconnus.map((badge) => (
+            <View key={badge.uid} style={styles.badge}>
+              <Text style={styles.name}>{badge.uid}</Text>
+              <Text>
+                Dernière tentative :{" "}
+                {badge.derniereTentative?.toDate().toLocaleString("fr-CA") ?? "Date inconnue"}
+              </Text>
               <Pressable
-                key={badge.uid}
                 accessibilityRole="button"
                 onPress={() =>
-                  router.push({ pathname: "/badge/formulaire", params: { uid: badge.uid } })
+                  router.push({
+                    pathname: "/badge/formulaire",
+                    params: { uid: badge.uid, nouveau: "1" },
+                  })
                 }
-                style={styles.unknownCard}
+                style={styles.assignButton}
               >
-                <Text>{badge.uid}</Text>
-                <Text>Dernière tentative : {badge.derniereTentative?.toDate().toLocaleString("fr-CA") ?? "Date inconnue"}</Text>
-                <Text style={styles.action}>Assigner ce badge</Text>
+                <Text style={styles.assignButtonText}>Assigner</Text>
               </Pressable>
-            ))
-          )}
-          <Text style={styles.sectionTitle}>Badges enregistrés</Text>
-        </View>
-      }
-      ListEmptyComponent={
-        badges.length === 0
-          ? <Text style={styles.empty}>Aucun badge enregistré.</Text>
-          : undefined
-      }
-      renderItem={({ item }) => (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            router.push({ pathname: "/badge/formulaire", params: { uid: item.uid } })
-          }
-          style={styles.card}
-        >
-          <Text style={styles.name}>{item.nom}</Text>
-          <Text>UID : {item.uid}</Text>
-          <Text>État : {item.actif ? "Actif" : "Inactif"}</Text>
-          <Text>
-            Coffres autorisés :{" "}
-            {item.coffres.map((id) => nomsCoffres.get(id) ?? id).join(", ") || "Aucun"}
-          </Text>
-        </Pressable>
-      )}
-    />
+            </View>
+          ))
+        )}
+      </Section>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { flexGrow: 1, padding: 16 },
-  header: { gap: 10, marginBottom: 12 },
-  sectionTitle: { fontSize: 18, fontWeight: "600", marginTop: 8 },
-  card: { borderWidth: 1, borderColor: "#ccc", borderRadius: 8, gap: 4, marginBottom: 12, padding: 14 },
-  unknownCard: { backgroundColor: "#f5f5f5", borderRadius: 8, gap: 4, padding: 12 },
-  name: { fontSize: 17, fontWeight: "600" },
-  action: { color: "#208AEF", fontWeight: "600" },
-  error: { color: "#b00020" },
+  container: { flexGrow: 1, padding: 16 },
+  badge: { borderBottomWidth: 1, borderBottomColor: "#ddd", gap: 5, paddingVertical: 12 },
+  name: { fontSize: 16, fontWeight: "600" },
+  assignButton: {
+    alignSelf: "flex-start",
+    backgroundColor: "#208AEF",
+    borderRadius: 8,
+    marginTop: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  assignButtonText: { color: "#fff", fontWeight: "600" },
+  error: { color: "#b00020", marginBottom: 12 },
   empty: { color: "#666" },
 });

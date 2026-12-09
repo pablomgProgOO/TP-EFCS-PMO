@@ -19,6 +19,9 @@ function MainLayout() {
     if (!isAuthenticated && !onLoginOrRegister) {
       router.replace("/login");
     }
+    if (isAuthenticated && onLoginOrRegister) {
+      router.replace("/coffres");
+    }
   }, [isAuthenticated, segments]);
 
   if (isAuthenticated === undefined) {
