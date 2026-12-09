@@ -30,10 +30,20 @@ function MainLayout() {
   }
 
   return (
-    <Stack screenOptions={{ header: ({ options }) => <AppHeader title={options.title} /> }}>
+    <Stack screenOptions={{ header: (props) => (
+      <AppHeader
+        title={props.options.title}
+        back={props.back}
+        navigation={props.navigation}
+      />
+    ) }}>
+      <Stack.Screen name="(auth)" options={{ headerShown: false }} />
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="login" options={{ title: "Connexion" }} />
       <Stack.Screen name="register" options={{ title: "Inscription" }} />
+      <Stack.Screen name="coffre/[id]" options={{ title: "Détails du coffre" }} />
+      <Stack.Screen name="coffre/formulaire" options={{ title: "Coffre" }} />
+      <Stack.Screen name="badge/formulaire" options={{ title: "Badge" }} />
     </Stack>
   );
 }

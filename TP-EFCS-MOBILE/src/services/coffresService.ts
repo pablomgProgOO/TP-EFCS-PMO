@@ -88,3 +88,8 @@ export async function getDernieresMesures(coffreId: string, max = 20): Promise<M
     };
   });
 }
+
+export async function getDerniereMesure(coffreId: string): Promise<Mesure | null> {
+  const mesures = await getDernieresMesures(coffreId, 1);
+  return mesures[0] ?? null;
+}

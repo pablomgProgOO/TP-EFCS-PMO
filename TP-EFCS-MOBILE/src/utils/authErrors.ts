@@ -3,7 +3,14 @@
 // Convertit une erreur Firebase Auth en message clair pour l'utilisateur.
 export function getAuthErrorMessage(error: unknown): string {
   const code = (error as { code?: string })?.code ?? "";
+  // Affiche la vraie erreur dans la console (terminal Expo) pour faciliter le débogage
+  console.warn("Erreur d'authentification :", code || error);
   switch (code) {
+    case "auth/operation-not-allowed":
+    case "auth/configuration-not-found":
+      return "La connexion par courriel n'est pas activée dans le projet Firebase.";
+    case "permission-denied":
+      return "Accès refusé par la base de données. Vérifiez les règles Firestore.";
     case "auth/invalid-email":
       return "Le format du courriel est invalide.";
     case "auth/email-already-in-use":
