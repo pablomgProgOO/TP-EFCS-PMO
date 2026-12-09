@@ -3,6 +3,7 @@
 #include <time.h>
 #include "secrets.h"
 #include "firestore/auth.h"
+#include "firestore/logger.h"
 #include "display/display.h"
 #include "matrix/matrix.h"
 #include "servo/servo.h"
@@ -11,6 +12,9 @@
 #include "nfc/nfc.h"
 #include "mouvement/mouvement.h"
 #include "led/led.h"
+#include "constant/constants.h"
+#include "stateMachine/state.h"
+#include "stateMachine/stateMachine.h"
 
 // La poignée de main SSL de la bibliothèque Firebase (BearSSL) dépasse la pile
 // par défaut de loop() (8 Ko) : "Stack canary watchpoint triggered (loopTask)".
@@ -28,9 +32,25 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
  *  DHT22 (data)       : IO4
  *  PIR HC-SR501 (OUT) : IO35 (entrée seulement, pas de pull-up interne)
  */
-int cont = 0;
-int position = 0;
-String uidHex = "";
+
+// ---------------------------------------------------------------------------
+// TEMPORAIRE : en attendant le module de lecture Firestore (coffres/{id} et badges/{uid}).
+// Le coffre est considéré comme jumelé avec le code 2705, et tout badge est accepté.
+// À remplacer par la lecture de Firestore.
+static const String CODE_TEST = "2705";
+static bool badgeAutorise(const String& uid) {
+    (void)uid;
+    return true;
+}
+// ---------------------------------------------------------------------------
+
+static String uidHex = "";       // UID du dernier badge lu (sert aussi pour les événements)
+static String codeCoffre = "";   // code d'ouverture lu dans Firestore (jamais affiché)
+
+// Événement à journaliser à la FIN de l'animation de refus (3 clignotements rouges).
+// L'écriture Firestore est bloquante : faite pendant l'animation, elle la figerait.
+static const char* pendingRefusEvent = nullptr;
+
 // Connexion au WiFi (bloquant : se fait une seule fois au démarrage)
 static void connectToWiFi() {
     WiFi.begin(SSID, PASSWORD);
@@ -62,17 +82,20 @@ void setup() {
     setupDisplay();
     setupMatrix();
     //setupServo();
-    displayDashes();
     setupLed();
     tempInit();
     mouvementInit();
     nfcInit();
-
+    startStateMachine();   // NON_ENREGISTRE : servo ouvert, DEL 1, "----"
 
     // Réseau ensuite : WiFi, puis heure NTP, puis Firebase
     connectToWiFi();
     syncTime();
-    //connectToFirebase();
+    connectToFirebase();
+
+    // TEMPORAIRE : simule un document coffres/{id} trouvé
+    codeCoffre = CODE_TEST;
+    enterState(State::OUVERT);
 }
 
 void loop() {
@@ -81,23 +104,67 @@ void loop() {
     updateButtonB();
     const bool buttonAPressed = handleButtonAPress();
     const bool buttonBPressed = handleButtonBPress();
-    if (buttonBPressed) {
-        Serial.println("Button B short pressed");
-        cont++;
+
+    switch (getCurrentState()) {
+        case State::NON_ENREGISTRE:
+            // A : aucun effet. Le passage à OUVERT se fera à la relecture de coffres/{id}.
+            break;
+
+        case State::OUVERT:
+            if (buttonAPressed) {
+                enterState(State::FERME);       // actions visibles d'abord (servo, DEL, matrice)
+                logEvent(EVENT_FERMETURE);      // puis l'écriture Firestore (lente)
+            }
+            break;
+
+        case State::FERME:
+            // Le lecteur NFC (jusqu'à 100 ms) n'est interrogé que dans cet état
+            if (nfcLireUid(uidHex)) {
+                Serial.println("Badge : " + uidHex);
+                if (badgeAutorise(uidHex)) {
+                    enterState(State::ANIM_ACCEPTE);
+                } else {
+                    enterState(State::ANIM_REFUS);
+                }
+            }
+            break;
+
+        case State::ANIM_ACCEPTE:
+            if (matrixAnimationFinished()) {
+                enterState(State::SAISIE_CODE);
+            }
+            break;
+
+        case State::SAISIE_CODE:
+            if (updateEntry(buttonAPressed, buttonBPressed)) {
+                if (entryMatchesCode(codeCoffre)) {
+                    enterState(State::OUVERT);
+                    logEvent(EVENT_OUVERTURE, uidHex.c_str());
+                } else {
+                    pendingRefusEvent = EVENT_CODE_ERRONE;   // journalisé à la fin de l'animation
+                    enterState(State::ANIM_REFUS);
+                }
+            } else if (entryTimedOut()) {
+                Serial.println("Saisie abandonnee (5 s sans appui)");
+                enterState(State::FERME);   // sans événement
+            }
+            break;
+
+        case State::ANIM_REFUS:
+            if (matrixAnimationFinished()) {
+                enterState(State::FERME);   // retour en attente d'un badge (rouge fixe)
+                if (pendingRefusEvent != nullptr) {
+                    logEvent(pendingRefusEvent, uidHex.c_str());
+                    pendingRefusEvent = nullptr;
+                }
+            }
+            break;
     }
-    if (buttonAPressed) {
-        Serial.println("Button A pressed");
-        position++;
-    }
-    displayDigit(cont % 10, position % 4);
-    // N'affiche que si un badge a vraiment été lu (sinon le moniteur est inondé)
-    if (nfcLireUid(uidHex)) {
-        Serial.println("UID: " + uidHex);
-    }
-    if (mouvementNouveau()) {
+
+    // Surveillance du mouvement, en parallèle de la machine à états
+    if (mouvementNouveau() && isSafeClosed()) {
         Serial.println("Mouvement detecte !");
-        blinkRedLed(3);
+        blinkRedLed(10);                // clignotements d'abord
+        logEvent(EVENT_MOUVEMENT);      // événement au début de la séquence
     }
-    whiteLedOn();
-    greenLedOn();
 }
