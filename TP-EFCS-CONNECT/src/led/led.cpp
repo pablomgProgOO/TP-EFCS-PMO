@@ -3,6 +3,16 @@
 static unsigned long lastToggleTime = 0;
 static bool redLedIsOn = false;
 static int remainingBlinks = 0;
+static bool redLedBase = false;    // état suivi quand la DEL ne clignote pas
+static bool redLedAlert = false;   // clignotement continu (alerte de température)
+
+// Fin d'un clignotement : reprend l'alerte si elle est active, sinon l'état de base
+static void restoreRedLed() {
+    if (!redLedAlert) {
+        digitalWrite(RED_LED, redLedBase ? HIGH : LOW);
+        redLedIsOn = redLedBase;
+    }
+}
 
 void setupLed() {
     pinMode(WHITE_LED, OUTPUT);
@@ -55,17 +65,48 @@ void blinkRedLed(int numBlinks) {
 }
 
 void updateLedBlink() {
-    if (remainingBlinks == 0 ||
-        millis() - lastToggleTime < LED_BLINK_INTERVAL_MS) {
+    // Ni séquence ni alerte : la DEL suit son état de base
+    if (remainingBlinks == 0 && !redLedAlert) {
+        return;
+    }
+    if (millis() - lastToggleTime < LED_BLINK_INTERVAL_MS) {
         return;
     }
 
     lastToggleTime = millis();
     if (redLedIsOn) {
         redLedOff();
-        remainingBlinks--;
     } else {
         redLedOn();
-        remainingBlinks--;
     }
+
+    if (remainingBlinks > 0) {
+        remainingBlinks--;
+        if (remainingBlinks == 0) {
+            restoreRedLed();   // ex. après 10 clignotements : redevient fixe
+        }
+    }
+}
+
+void setRedLedBase(bool on) {
+    redLedBase = on;
+    if (remainingBlinks == 0 && !redLedAlert) {
+        restoreRedLed();
+    }
+}
+
+void startRedLedAlert() {
+    redLedAlert = true;
+    lastToggleTime = millis();
+}
+
+void stopRedLedAlert() {
+    redLedAlert = false;
+    if (remainingBlinks == 0) {
+        restoreRedLed();
+    }
+}
+
+bool redLedBlinking() {
+    return remainingBlinks > 0;
 }

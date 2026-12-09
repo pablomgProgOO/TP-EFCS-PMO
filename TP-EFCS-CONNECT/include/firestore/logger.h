@@ -16,3 +16,6 @@ constexpr const char* EVENT_MOUVEMENT = "MOUVEMENT";
 // Retourne true si l'écriture a réussi.
 // Le code d'ouverture n'est JAMAIS envoyé ni affiché.
 bool logEvent(const char* type, const char* badge = nullptr);
+
+// Ajoute un nouveau document horodaté dans la collection "mesures".
+bool logMesure(float temperature);

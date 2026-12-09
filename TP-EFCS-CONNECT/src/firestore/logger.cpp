@@ -58,3 +58,29 @@ bool logEvent(const char* type, const char* badge) {
     Serial.printf("Firestore : erreur - %s\n", fbdo.errorReason().c_str());
     return false;
 }
+
+bool logMesure(float temperature) {
+    if (!Firebase.ready()) {
+        Serial.println("Firestore : token non pret, mesure non envoyee");
+        return false;
+    }
+
+    char timestamp[25];
+    if (!buildUtcTimestamp(timestamp, sizeof(timestamp))) {
+        Serial.println("Firestore : heure NTP non synchronisee, mesure non envoyee");
+        return false;
+    }
+
+    FirebaseJson content;
+    content.set("fields/coffre/stringValue", ID_COFFRE);
+    content.set("fields/temperature/doubleValue", temperature);
+    content.set("fields/horodatage/timestampValue", timestamp);
+
+    if (Firebase.Firestore.createDocument(&fbdo, PROJECT_ID, "", "mesures", "", content.raw(), "")) {
+        Serial.printf("Firestore : mesure %.1f C envoyee\n", temperature);
+        return true;
+    }
+
+    Serial.printf("Firestore : erreur - %s\n", fbdo.errorReason().c_str());
+    return false;
+}

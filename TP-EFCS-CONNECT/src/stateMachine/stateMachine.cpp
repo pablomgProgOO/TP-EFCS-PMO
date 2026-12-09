@@ -10,7 +10,7 @@
 
 // DEL 1 = coffre ouvert, DEL 2 = coffre fermé, DEL 3 = coffre jumelé
 static const int LED_OUVERT = GREEN_LED;
-static const int LED_FERME = RED_LED;
+// DEL 2 = RED_LED : pilotée par setRedLedBase() du module led, car elle clignote aussi lors des alertes
 static const int LED_JUMELE = WHITE_LED;
 
 static State currentState = State::NON_ENREGISTRE;
@@ -31,7 +31,7 @@ void enterState(State newState) {
             matrixClear();
             displayDashes();
             digitalWrite(LED_OUVERT, HIGH);
-            digitalWrite(LED_FERME, LOW);
+            setRedLedBase(false);   // DEL 2 : passe par le module led (elle peut clignoter)
             digitalWrite(LED_JUMELE, LOW);
             break;
 
@@ -40,7 +40,7 @@ void enterState(State newState) {
             matrixClear();
             clearDisplay();
             digitalWrite(LED_OUVERT, HIGH);
-            digitalWrite(LED_FERME, LOW);
+            setRedLedBase(false);
             digitalWrite(LED_JUMELE, HIGH);
             break;
 
@@ -49,7 +49,7 @@ void enterState(State newState) {
             matrixRed();
             clearDisplay();
             digitalWrite(LED_OUVERT, LOW);
-            digitalWrite(LED_FERME, HIGH);
+            setRedLedBase(true);
             digitalWrite(LED_JUMELE, HIGH);
             break;
 

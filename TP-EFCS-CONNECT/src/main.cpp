@@ -4,6 +4,7 @@
 #include "secrets.h"
 #include "firestore/auth.h"
 #include "firestore/logger.h"
+#include "firestore/reader.h"
 #include "display/display.h"
 #include "matrix/matrix.h"
 #include "servo/servo.h"
@@ -28,24 +29,21 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
  *  Bouton B           : IO26 (INPUT_PULLUP, l'autre patte au GND)
  *  Servomoteur        : IO13 (alimenté en 5 V)
  *  Matrice WS2812B    : IO27 (DIN)
- *  DEL 1 / 2 / 3      : IO18 / IO19 / IO23 (avec résistances)
+ *  DEL 1 (ouvert)     : IO19 (verte)  - avec résistance
+ *  DEL 2 (fermé)      : IO23 (rouge)  - avec résistance, clignote lors d'une alerte
+ *  DEL 3 (jumelé)     : IO18 (blanche) - avec résistance
  *  DHT22 (data)       : IO4
  *  PIR HC-SR501 (OUT) : IO35 (entrée seulement, pas de pull-up interne)
  */
 
-// ---------------------------------------------------------------------------
-// TEMPORAIRE : en attendant le module de lecture Firestore (coffres/{id} et badges/{uid}).
-// Le coffre est considéré comme jumelé avec le code 2705, et tout badge est accepté.
-// À remplacer par la lecture de Firestore.
-static const String CODE_TEST = "2705";
-static bool badgeAutorise(const String& uid) {
-    (void)uid;
-    return true;
-}
-// ---------------------------------------------------------------------------
+// Surveillance : mesure, envoi et relecture de la configuration toutes les 60 s
+const unsigned long SURVEILLANCE_INTERVAL_MS = 60000;
+static unsigned long lastSurveillanceTime = 0;
 
-static String uidHex = "";       // UID du dernier badge lu (sert aussi pour les événements)
-static String codeCoffre = "";   // code d'ouverture lu dans Firestore (jamais affiché)
+static String uidHex = "";        // UID du dernier badge lu (sert aussi pour les événements)
+static CoffreConfig coffre;       // code et limites lus dans Firestore (le code n'est jamais affiché)
+static bool coffreJumele = false; // vrai dès que coffres/{ID_COFFRE} a été trouvé
+static bool alerteTemperature = false;   // vrai tant que la température est hors limites
 
 // Événement à journaliser à la FIN de l'animation de refus (3 clignotements rouges).
 // L'écriture Firestore est bloquante : faite pendant l'animation, elle la figerait.
@@ -74,6 +72,49 @@ static void syncTime() {
     Serial.println(&timeinfo, "Heure locale : %Y-%m-%d %H:%M:%S");
 }
 
+// Relit coffres/{ID_COFFRE} : détecte le jumelage et met à jour le code et les limites
+static void relireCoffre() {
+    if (readCoffre(coffre) == ReadResult::FOUND && !coffreJumele) {
+        coffreJumele = true;
+        Serial.println("Coffre jumele");
+        if (getCurrentState() == State::NON_ENREGISTRE) {
+            enterState(State::OUVERT);   // DEL 3 allumée, A peut maintenant fermer le coffre
+        }
+    }
+}
+
+// Mesure la température, l'envoie dans "mesures", relit la configuration
+// et gère l'alerte de température (un seul TEMP_ALERTE à la sortie des limites).
+static void surveillance() {
+    const float temperature = tempLire();
+    if (!isnan(temperature)) {
+        logMesure(temperature);
+    }
+
+    relireCoffre();
+
+    if (!coffreJumele || isnan(temperature)) {
+        return;   // pas de limites connues, ou lecture du capteur ratée
+    }
+
+    const bool horsLimites = temperature < coffre.tempMin || temperature > coffre.tempMax;
+    if (horsLimites && !alerteTemperature) {
+        alerteTemperature = true;
+        startRedLedAlert();
+        logEvent(EVENT_TEMP_ALERTE);
+    } else if (!horsLimites && alerteTemperature) {
+        alerteTemperature = false;
+        stopRedLedAlert();   // la DEL 2 reprend l'état du coffre
+    }
+}
+
+// La surveillance bloque quelques secondes (écritures et lecture Firestore) :
+// on la reporte pendant la saisie du code et les animations pour ne pas les figer.
+static bool surveillancePossible() {
+    const State state = getCurrentState();
+    return state == State::NON_ENREGISTRE || state == State::OUVERT || state == State::FERME;
+}
+
 void setup() {
     Serial.begin(115200);
 
@@ -93,9 +134,9 @@ void setup() {
     syncTime();
     connectToFirebase();
 
-    // TEMPORAIRE : simule un document coffres/{id} trouvé
-    codeCoffre = CODE_TEST;
-    enterState(State::OUVERT);
+    // Première lecture de coffres/{ID_COFFRE} : OUVERT s'il existe, sinon reste NON_ENREGISTRE
+    surveillance();
+    lastSurveillanceTime = millis();
 }
 
 void loop() {
@@ -121,10 +162,24 @@ void loop() {
             // Le lecteur NFC (jusqu'à 100 ms) n'est interrogé que dans cet état
             if (nfcLireUid(uidHex)) {
                 Serial.println("Badge : " + uidHex);
-                if (badgeAutorise(uidHex)) {
-                    enterState(State::ANIM_ACCEPTE);
-                } else {
-                    enterState(State::ANIM_REFUS);
+                // Le document est relu à chaque présentation : une modification dans l'application
+                // s'applique immédiatement
+                switch (readBadge(uidHex)) {
+                    case BadgeStatus::AUTORISE:
+                        relireCoffre();   // code à jour avant la saisie
+                        enterState(State::ANIM_ACCEPTE);
+                        break;
+                    case BadgeStatus::INCONNU:
+                        pendingRefusEvent = EVENT_BADGE_INCONNU;   // journalisé à la fin de l'animation
+                        enterState(State::ANIM_REFUS);
+                        break;
+                    case BadgeStatus::REFUSE:
+                        pendingRefusEvent = EVENT_BADGE_REFUSE;
+                        enterState(State::ANIM_REFUS);
+                        break;
+                    case BadgeStatus::ERREUR:
+                        enterState(State::ANIM_REFUS);   // lecture impossible : refusé, sans événement
+                        break;
                 }
             }
             break;
@@ -137,7 +192,7 @@ void loop() {
 
         case State::SAISIE_CODE:
             if (updateEntry(buttonAPressed, buttonBPressed)) {
-                if (entryMatchesCode(codeCoffre)) {
+                if (entryMatchesCode(coffre.code)) {
                     enterState(State::OUVERT);
                     logEvent(EVENT_OUVERTURE, uidHex.c_str());
                 } else {
@@ -161,10 +216,17 @@ void loop() {
             break;
     }
 
-    // Surveillance du mouvement, en parallèle de la machine à états
-    if (mouvementNouveau() && isSafeClosed()) {
+    // Surveillance du mouvement, en parallèle de la machine à états.
+    // Ignoré si le coffre est ouvert ou si une séquence de 10 clignotements est déjà en cours.
+    if (mouvementNouveau() && isSafeClosed() && !redLedBlinking()) {
         Serial.println("Mouvement detecte !");
         blinkRedLed(10);                // clignotements d'abord
         logEvent(EVENT_MOUVEMENT);      // événement au début de la séquence
+    }
+
+    // Surveillance de la température et relecture de la configuration, toutes les 60 s
+    if (millis() - lastSurveillanceTime >= SURVEILLANCE_INTERVAL_MS && surveillancePossible()) {
+        lastSurveillanceTime = millis();
+        surveillance();
     }
 }
