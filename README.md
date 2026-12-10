@@ -15,8 +15,8 @@ Chaque collection est écrite d'un seul côté. Le montage écrit `evenements` e
 
 | Membre | Compte GitHub | Partie principale |
 |---|---|---|
-| _(nom complet)_ | `Khaledidi` | Montage IoT (composants, machine à états, Firestore côté ESP32) |
-| _(nom complet)_ | `pablomgProgOO` | Application mobile (Expo) |
+| _(Khaled Idrissa Adamou)_ | `Khaledidi` | Montage IoT (composants, machine à états, Firestore côté ESP32) |
+| _(Pablo Morato Gomez)_ | `pablomgProgOO` | Application mobile (Expo) |
 
 Les deux membres ont assemblé le montage et contribué aux deux projets.
 
@@ -322,10 +322,10 @@ Types d'événements : `OUVERTURE`, `FERMETURE`, `BADGE_INCONNU`, `BADGE_REFUSE`
 Conformément à la section 8 de l'énoncé, toutes les utilisations de l'IA sont déclarées ici.
 
 - **Outil :** Claude Code (modèle Claude Opus 5.5, Anthropic), dans VS Code
-- **Utilisé par :** `Khaledidi`
+- **Utilisé par :** `Khaledidi et pablomgProgOO`
 - **Période :** du 30 novembre au 9 décembre 2026
 
-### 4.1 Prompts utilisés (Khaledidi)
+### 4.1 Prompts utilisés (Khaledidi et Pablo)
 
 Prompts écrits dans l'ordre chronologique. Les sorties du moniteur série et les messages d'erreur collés sont résumés entre crochets.
 
@@ -354,6 +354,18 @@ Prompts écrits dans l'ordre chronologique. Les sorties du moniteur série et le
 23. « je crois que j'ai tout fais »
 24. « Bon, maintenant, dis-moi ce que je dois faire dans l'ordre pour tester le tout. »
 25. « Voilà, c'est bon. Maintenant, occupe-toi du readme. En précisant les connexions avec les composants et tout, et tout, et tout. »
+26. « Quels sont les fichiers que tu reccomande de garder de ce travail pour ceci, et est-ce que je remplace les fichiers (auth) par les fichiers de coffre badge et evenements »
+27. « Est-ce que le moteur doit tourner tout le temps »
+28. « Explique moi l'erreur dans le terminal * 10 »
+29. « Ce quoi que tu me recommande de faire pour garder les données des badges dans les documents»
+30. « Ce quoi que tu me recommande de faire pour garder les données des id de badges dans les documents»
+31. « Est-ce que je separe le id avec le reste des données et comment»
+32. « Mon application ades problèmes pour ce connecter au firebase, explique moi ce que cette photo veut dire (Screenshot de l'appli mobile)»
+33. « Est-ce que je separe le id avec le reste des données et comment»
+34. « Pour le dht22 il faut tu mesurer aussi l'humidité»
+
+
+
 ### 4.2 Ce que l'IA a produit ou modifié
 
 - **Montage IoT :**
@@ -370,4 +382,6 @@ Prompts écrits dans l'ordre chronologique. Les sorties du moniteur série et le
   - ajout de messages d'erreur dans `utils/authErrors.ts` ;
   - revue des écrans et conseils (redirection après connexion, index Firestore) ;
   - plan de test.
+  - Debogage d'erreurs
+  - Donner des lignes avec documentation qui aident dans le debogage
 - **Documentation :** rédaction de ce `README.md`.
