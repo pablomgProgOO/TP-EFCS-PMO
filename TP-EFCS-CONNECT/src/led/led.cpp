@@ -1,112 +1,94 @@
 #include "led/led.h"
 
+static bool redLedIsOn = false;          
+static bool redLedBase = false;        
+static bool alertActive = false;        
+static int remainingToggles = 0;        
 static unsigned long lastToggleTime = 0;
-static bool redLedIsOn = false;
-static int remainingBlinks = 0;
-static bool redLedBase = false;    // état suivi quand la DEL ne clignote pas
-static bool redLedAlert = false;   // clignotement continu (alerte de température)
 
-// Fin d'un clignotement : reprend l'alerte si elle est active, sinon l'état de base
-static void restoreRedLed() {
-    if (!redLedAlert) {
-        digitalWrite(RED_LED, redLedBase ? HIGH : LOW);
-        redLedIsOn = redLedBase;
-    }
+static void setRedLed(bool on) {
+    digitalWrite(RED_LED_PIN, on ? HIGH : LOW);
+    redLedIsOn = on;
+}
+
+// Vrai si la DEL rouge doit clignoter (séquence ou alerte)
+static bool redLedShouldBlink() {
+    return remainingToggles > 0 || alertActive;
 }
 
 void setupLed() {
-    pinMode(WHITE_LED, OUTPUT);
-    pinMode(GREEN_LED, OUTPUT);
-    pinMode(RED_LED, OUTPUT);
-    digitalWrite(WHITE_LED, LOW);
-    digitalWrite(GREEN_LED, LOW);
-    digitalWrite(RED_LED, LOW);
-    lastToggleTime = millis();
-    redLedIsOn = false;
-    remainingBlinks = 0;
+    pinMode(GREEN_LED_PIN, OUTPUT);
+    pinMode(RED_LED_PIN, OUTPUT);
+    pinMode(WHITE_LED_PIN, OUTPUT);
+
+    setGreenLed(false);
+    setRedLed(false);
+    setWhiteLed(false);
 }
 
-void whiteLedOn() {
-    digitalWrite(WHITE_LED, HIGH);
+void setGreenLed(bool on) {
+    digitalWrite(GREEN_LED_PIN, on ? HIGH : LOW);
 }
 
-void greenLedOn() {
-    digitalWrite(GREEN_LED, HIGH);
+void setWhiteLed(bool on) {
+    digitalWrite(WHITE_LED_PIN, on ? HIGH : LOW);
 }
 
-void redLedOn() {
-    digitalWrite(RED_LED, HIGH);
-    redLedIsOn = true;
-}
+void setRedLedBase(bool on) {
+    redLedBase = on;
 
-void redLedOff() {
-    digitalWrite(RED_LED, LOW);
-    redLedIsOn = false;
-}
-
-void greenLedOff() {
-    digitalWrite(GREEN_LED, LOW);
-}
-
-void whiteLedOff() {
-    digitalWrite(WHITE_LED, LOW);
+    // Si elle clignote, elle prendra ce nouvel état à la fin du clignotement
+    if (!redLedShouldBlink()) {
+        setRedLed(redLedBase);
+    }
 }
 
 void blinkRedLed(int numBlinks) {
     if (numBlinks <= 0) {
-        remainingBlinks = 0;
-        redLedOff();
         return;
     }
 
+    // Un clignotement = 2 changements (allumer puis éteindre)
+    remainingToggles = numBlinks * 2;
     lastToggleTime = millis();
-    remainingBlinks = numBlinks * 2;
-    redLedOff();
+    setRedLed(false);
+}
+
+void startRedLedAlert() {
+    alertActive = true;
+    lastToggleTime = millis();
+}
+
+void stopRedLedAlert() {
+    alertActive = false;
+
+    if (!redLedShouldBlink()) {
+        setRedLed(redLedBase);
+    }
+}
+
+bool redLedBlinking() {
+    return remainingToggles > 0;
 }
 
 void updateLedBlink() {
-    // Ni séquence ni alerte : la DEL suit son état de base
-    if (remainingBlinks == 0 && !redLedAlert) {
+    if (!redLedShouldBlink()) {
         return;
     }
+
     if (millis() - lastToggleTime < LED_BLINK_INTERVAL_MS) {
         return;
     }
 
     lastToggleTime = millis();
-    if (redLedIsOn) {
-        redLedOff();
-    } else {
-        redLedOn();
-    }
+    setRedLed(!redLedIsOn);   // allumée -> éteinte, éteinte -> allumée
 
-    if (remainingBlinks > 0) {
-        remainingBlinks--;
-        if (remainingBlinks == 0) {
-            restoreRedLed();   // ex. après 10 clignotements : redevient fixe
+    if (remainingToggles > 0) {
+        remainingToggles--;
+
+        // Fin de la séquence : la DEL reprend son état normal (sauf si une alerte continue)
+        if (!redLedShouldBlink()) {
+            setRedLed(redLedBase);
         }
     }
-}
-
-void setRedLedBase(bool on) {
-    redLedBase = on;
-    if (remainingBlinks == 0 && !redLedAlert) {
-        restoreRedLed();
-    }
-}
-
-void startRedLedAlert() {
-    redLedAlert = true;
-    lastToggleTime = millis();
-}
-
-void stopRedLedAlert() {
-    redLedAlert = false;
-    if (remainingBlinks == 0) {
-        restoreRedLed();
-    }
-}
-
-bool redLedBlinking() {
-    return remainingBlinks > 0;
 }

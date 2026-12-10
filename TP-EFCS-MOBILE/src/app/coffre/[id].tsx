@@ -48,7 +48,6 @@ export default function CoffreDetailsScreen() {
     return mesure.temperature < coffre.tempMin || mesure.temperature > coffre.tempMax;
   }
 
-  // Haut de la liste : informations du coffre
   function afficherEntete() {
     if (erreur) {
       return <Text style={styles.error}>{erreur}</Text>;
@@ -78,7 +77,6 @@ export default function CoffreDetailsScreen() {
     );
   }
 
-  // Une ligne de la liste : une mesure
   function afficherMesure({ item }: { item: Mesure }) {
     const date = item.horodatage?.toDate().toLocaleString("fr-CA") ?? "Date inconnue";
 

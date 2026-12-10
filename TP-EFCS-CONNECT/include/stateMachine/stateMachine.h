@@ -3,11 +3,15 @@
 #include <Arduino.h>
 #include "stateMachine/state.h"
 
-// Délai d'inactivité pendant la saisie du code
-const unsigned long ENTRY_TIMEOUT_MS = 5000;
+const int CODE_LENGTH = 4;                   // nombre de chiffres du code
+const unsigned long ENTRY_TIMEOUT_MS = 5000; // délai d'inactivité pendant la saisie
 
+// Démarre dans l'état NON_ENREGISTRE
 void startStateMachine();
+
 State getCurrentState();
+
+// Change d'état et met à jour le matériel (servo, DEL, matrice, afficheur)
 void enterState(State newState);
 
 // Saisie du code (comme au TP2) : A fait défiler le chiffre, B le confirme.

@@ -9,12 +9,14 @@ struct CoffreConfig {
     float tempMax;
 };
 
+// Résultat de la lecture d'un document
 enum class ReadResult {
     FOUND,       // document trouvé et lu
     NOT_FOUND,   // le document n'existe pas (HTTP 404)
     ERROR        // erreur réseau ou document mal formé : on garde l'ancienne configuration
 };
 
+// Ce qu'on décide pour un badge présenté au lecteur
 enum class BadgeStatus {
     AUTORISE,    // badge actif et ce coffre est dans sa liste "coffres"
     INCONNU,     // badges/{uid} n'existe pas
@@ -22,7 +24,7 @@ enum class BadgeStatus {
     ERREUR       // lecture impossible (réseau) : refusé, sans événement
 };
 
-// Lit coffres/{ID_COFFRE}. En cas de FOUND, config est mise à jour.
+// Lit coffres/{ID_COFFRE}. Si le résultat est FOUND, config est mise à jour.
 ReadResult readCoffre(CoffreConfig& config);
 
 // Lit badges/{uid} et vérifie s'il peut ouvrir ce coffre.

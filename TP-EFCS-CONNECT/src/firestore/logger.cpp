@@ -5,53 +5,47 @@
 #include "secrets.h"
 #include <time.h>
 
-// Nom de la collection Firestore qui sert de journal
-static const char* COLLECTION_ID = "evenements";
+static const char* EVENTS_COLLECTION = "evenements";
+static const char* MEASURES_COLLECTION = "mesures";
 
-// Construit l'heure actuelle au format RFC3339 en UTC, ex. "2026-11-22T19:32:07Z".
-// Firestore exige l'UTC (le "Z" final) : l'application reconvertit ensuite dans le fuseau local.
-// Utiliser l'heure locale avec un "Z" décalerait l'horodatage de 5 heures.
-static bool buildUtcTimestamp(char* buffer, size_t size) {
-    time_t now = time(nullptr);   // secondes depuis 1970 (UTC), fournies par le NTP
+// Taille d'un horodatage "2026-11-22T19:32:07Z" + le caractère de fin
+static const int TIMESTAMP_SIZE = 25;
 
-    // Si l'heure n'a pas encore été synchronisée, time() retourne une valeur proche de 0 (année 1970)
+// Construit l'heure actuelle en UTC, ex. "2026-11-22T19:32:07Z".
+// Firestore exige l'UTC (le "Z" final) : l'application reconvertit ensuite en heure locale.
+// Retourne false si l'heure n'a pas encore été reçue par NTP.
+static bool buildUtcTimestamp(char* buffer) {
+    time_t now = time(nullptr);   // secondes depuis 1970 (UTC)
+
+    // Avant la synchronisation NTP, l'heure est proche de 0 (année 1970)
     if (now < 1700000000) {
         return false;
     }
 
     struct tm utc;
     gmtime_r(&now, &utc);   // conversion en UTC (et non en heure locale)
-    strftime(buffer, size, "%Y-%m-%dT%H:%M:%SZ", &utc);
+    strftime(buffer, TIMESTAMP_SIZE, "%Y-%m-%dT%H:%M:%SZ", &utc);
     return true;
 }
 
-bool logEvent(const char* type, const char* badge) {
+// Vérifie qu'on peut écrire (jeton prêt, heure connue) et remplit l'horodatage
+static bool prepareWrite(char* timestamp) {
     if (!Firebase.ready()) {
-        Serial.println("Firestore : token non pret, evenement non journalise");
+        Serial.println("Firestore : token non pret, ecriture annulee");
         return false;
     }
 
-    char timestamp[25];
-    if (!buildUtcTimestamp(timestamp, sizeof(timestamp))) {
-        Serial.println("Firestore : heure NTP non synchronisee, evenement non journalise");
+    if (!buildUtcTimestamp(timestamp)) {
+        Serial.println("Firestore : heure NTP non synchronisee, ecriture annulee");
         return false;
     }
 
-    // Chaque champ Firestore est décrit avec son type : fields/<nom>/<type>Value
-    FirebaseJson content;
-    content.set("fields/type/stringValue", type);
-    content.set("fields/coffre/stringValue", ID_COFFRE);
-    content.set("fields/horodatage/timestampValue", timestamp);
-    if (badge != nullptr && badge[0] != '\0') {
-        content.set("fields/badge/stringValue", badge);
-    }
+    return true;
+}
 
-    // documentId vide : Firestore génère un identifiant unique,
-    // donc on crée toujours un NOUVEAU document (on ne remplace jamais : c'est un journal).
-    // Le dernier argument (mask = "") est obligatoire ici : sans lui, l'appel à 6 arguments
-    // est ambigu avec la version (documentPath, content, mask) de createDocument.
-    if (Firebase.Firestore.createDocument(&fbdo, PROJECT_ID, "", COLLECTION_ID, "", content.raw(), "")) {
-        Serial.printf("Firestore : evenement %s journalise\n", type);
+// Crée un NOUVEAU document dans la collection (on ne remplace jamais : c'est un journal).
+static bool addDocument(const char* collection, FirebaseJson& content) {
+    if (Firebase.Firestore.createDocument(&fbdo, PROJECT_ID, "", collection, "", content.raw(), "")) {
         return true;
     }
 
@@ -59,15 +53,34 @@ bool logEvent(const char* type, const char* badge) {
     return false;
 }
 
-bool logMesure(float temperature) {
-    if (!Firebase.ready()) {
-        Serial.println("Firestore : token non pret, mesure non envoyee");
+bool logEvent(const char* type, const char* badge) {
+    char timestamp[TIMESTAMP_SIZE];
+    if (!prepareWrite(timestamp)) {
         return false;
     }
 
-    char timestamp[25];
-    if (!buildUtcTimestamp(timestamp, sizeof(timestamp))) {
-        Serial.println("Firestore : heure NTP non synchronisee, mesure non envoyee");
+    // Chaque champ Firestore indique son type : fields/<nom>/<type>Value
+    FirebaseJson content;
+    content.set("fields/type/stringValue", type);
+    content.set("fields/coffre/stringValue", ID_COFFRE);
+    content.set("fields/horodatage/timestampValue", timestamp);
+
+    bool hasBadge = badge != nullptr && badge[0] != '\0';
+    if (hasBadge) {
+        content.set("fields/badge/stringValue", badge);
+    }
+
+    if (!addDocument(EVENTS_COLLECTION, content)) {
+        return false;
+    }
+
+    Serial.printf("Firestore : evenement %s journalise\n", type);
+    return true;
+}
+
+bool logMesure(float temperature) {
+    char timestamp[TIMESTAMP_SIZE];
+    if (!prepareWrite(timestamp)) {
         return false;
     }
 
@@ -76,11 +89,10 @@ bool logMesure(float temperature) {
     content.set("fields/temperature/doubleValue", temperature);
     content.set("fields/horodatage/timestampValue", timestamp);
 
-    if (Firebase.Firestore.createDocument(&fbdo, PROJECT_ID, "", "mesures", "", content.raw(), "")) {
-        Serial.printf("Firestore : mesure %.1f C envoyee\n", temperature);
-        return true;
+    if (!addDocument(MEASURES_COLLECTION, content)) {
+        return false;
     }
 
-    Serial.printf("Firestore : erreur - %s\n", fbdo.errorReason().c_str());
-    return false;
+    Serial.printf("Firestore : mesure %.1f C envoyee\n", temperature);
+    return true;
 }

@@ -12,7 +12,6 @@ const GRIS = "#444";
 const ROUGE = "#b00020";
 const ORANGE = "#ed6c02";
 
-// Couleur de chaque type d'événement
 const COULEURS_EVENEMENT: Record<TypeEvenement, string> = {
   OUVERTURE: VERT,
   FERMETURE: GRIS,

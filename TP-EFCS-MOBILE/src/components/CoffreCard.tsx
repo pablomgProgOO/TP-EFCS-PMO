@@ -15,7 +15,6 @@ export default function CoffreCard({
   derniereMesure,
   onPress,
 }: CoffreCardProps) {
-  // Texte et couleur de la température
   let texteTemperature = "Aucune mesure";
   let horsLimites = false;
 

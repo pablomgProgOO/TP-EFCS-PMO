@@ -11,11 +11,11 @@ constexpr const char* EVENT_CODE_ERRONE = "CODE_ERRONE";      // avec badge
 constexpr const char* EVENT_TEMP_ALERTE = "TEMP_ALERTE";
 constexpr const char* EVENT_MOUVEMENT = "MOUVEMENT";
 
-// Ajoute un nouveau document horodaté dans la collection "evenements".
-// badge : UID du badge en hexadécimal majuscule, ou nullptr si l'événement n'en implique pas.
+// Ajoute un événement horodaté dans la collection "evenements".
+// badge : UID du badge (hexadécimal majuscule), ou nullptr s'il n'y en a pas.
 // Retourne true si l'écriture a réussi.
 // Le code d'ouverture n'est JAMAIS envoyé ni affiché.
 bool logEvent(const char* type, const char* badge = nullptr);
 
-// Ajoute un nouveau document horodaté dans la collection "mesures".
+// Ajoute une mesure de température horodatée dans la collection "mesures".
 bool logMesure(float temperature);

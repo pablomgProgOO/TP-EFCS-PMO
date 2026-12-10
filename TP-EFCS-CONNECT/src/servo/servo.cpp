@@ -4,22 +4,13 @@ static Servo servo;
 
 void setupServo() {
     servo.attach(SERVO_PIN);
-    openServo();
-}
-
-void setServoPosition(int position) {
-    if (position < 0) {
-        position = 0;
-    } else if (position > 180) {
-        position = 180;
-    }
-    servo.write(position);
-}
-
-void closeServo() {
-    setServoPosition(180);
+    openServo();   // au démarrage, le coffre est ouvert
 }
 
 void openServo() {
-    setServoPosition(0);
+    servo.write(SERVO_OPEN_ANGLE);
+}
+
+void closeServo() {
+    servo.write(SERVO_CLOSED_ANGLE);
 }

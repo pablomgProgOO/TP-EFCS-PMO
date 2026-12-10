@@ -1,4 +1,3 @@
-// Acces Firestore pour la collection coffres (et les mesures d'un coffre).
 // where - orderBy - limit : https://firebase.google.com/docs/firestore/query-data/queries
 import {
   collection, doc, getDoc, getDocs, limit, orderBy, query,
@@ -24,27 +23,23 @@ const toCoffre = (id: string, data: CoffreData): Coffre => ({
   dateCreation: data.dateCreation ?? null,
 });
 
-// Champs modifiables d'un coffre
 export interface CoffreInput {
   nom: string;
   code: string;
   tempMin: number;
   tempMax: number;
 }
-// retourne la liste des coffres en type coffre.ts
 export async function getCoffres(): Promise<Coffre[]> {
   const snap = await getDocs(coffresCollection());
   return snap.docs
     .map((d) => toCoffre(d.id, d.data() as CoffreData))
     .sort((a, b) => a.nom.localeCompare(b.nom));
 }
-// retourne le coffre par index du id
 export async function getCoffre(id: string): Promise<Coffre | null> {
   const snap = await getDoc(coffreDoc(id));
   return snap.exists() ? toCoffre(snap.id, snap.data() as CoffreData) : null;
 }
 
-// Cree le document coffres/{id}
 export async function ajouterCoffre(id: string, input: CoffreInput): Promise<void> {
   const ref = coffreDoc(id);
   if ((await getDoc(ref)).exists()) {
@@ -69,7 +64,6 @@ export async function modifierCoffre(id: string, input: CoffreInput): Promise<vo
   });
 }
 
-// retourne liste de mesures du type mesure.ts pour un coffre donné, triée par horodatage décroissant
 export async function getDernieresMesures(coffreId: string, max = 20): Promise<Mesure[]> {
   const q = query(
     collection(db, "mesures"),

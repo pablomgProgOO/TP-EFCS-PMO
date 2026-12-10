@@ -3,21 +3,21 @@
 #include <Adafruit_NeoMatrix.h>
 
 const int MATRIX_PIN = 27;
-const int BRIGHTNESS = 20;   // luminosité limitée : 64 DELs consomment beaucoup de courant
-const unsigned long BLINK_INTERVAL_MS = 250;
-
-enum class MatrixMode {
-    FIXED,
-    BLINKING_N
-};
+const int MATRIX_BRIGHTNESS = 20;   // luminosité limitée : 64 DELs consomment beaucoup de courant
+const unsigned long MATRIX_BLINK_INTERVAL_MS = 250;
 
 void setupMatrix();
-void updateMatrix();   // à appeler à chaque passage dans loop()
 
-void matrixFixed(uint16_t color);
-void matrixBlinkN(uint16_t color, int n);   // n clignotements, puis matrice éteinte
-bool matrixAnimationFinished();
+// À appeler à chaque passage dans loop() : fait avancer le clignotement
+void updateMatrix();
 
+// Couleur fixe
 void matrixGreen();
 void matrixRed();
 void matrixClear();
+
+// Clignote n fois avec la couleur donnée, puis s'éteint
+void matrixBlinkN(uint16_t color, int n);
+
+// Vrai quand le clignotement de matrixBlinkN est terminé
+bool matrixAnimationFinished();

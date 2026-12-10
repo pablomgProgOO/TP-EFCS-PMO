@@ -5,7 +5,9 @@
 
 const int SERVO_PIN = 13;
 
+const int SERVO_OPEN_ANGLE = 0;      // coffre ouvert
+const int SERVO_CLOSED_ANGLE = 180;  // coffre verrouillé
+
 void setupServo();
-void setServoPosition(int position);
-void closeServo();   // 180° : coffre verrouillé
-void openServo();    // 0° : coffre ouvert
+void openServo();
+void closeServo();

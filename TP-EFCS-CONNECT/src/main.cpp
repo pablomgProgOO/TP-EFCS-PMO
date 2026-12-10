@@ -36,8 +36,8 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
  *  PIR HC-SR501 (OUT) : IO35 (entrée seulement, pas de pull-up interne)
  */
 
-// Surveillance : mesure, envoi et relecture de la configuration toutes les 60 s
-const unsigned long SURVEILLANCE_INTERVAL_MS = 60000;
+// Surveillance : mesure, envoi et relecture de la configuration toutes les 30 s
+const unsigned long SURVEILLANCE_INTERVAL_MS = 30000;
 static unsigned long lastSurveillanceTime = 0;
 
 static String uidHex = "";        // UID du dernier badge lu (sert aussi pour les événements)
@@ -104,12 +104,10 @@ static void surveillance() {
         logEvent(EVENT_TEMP_ALERTE);
     } else if (!horsLimites && alerteTemperature) {
         alerteTemperature = false;
-        stopRedLedAlert();   // la DEL 2 reprend l'état du coffre
+        stopRedLedAlert();
     }
 }
 
-// La surveillance bloque quelques secondes (écritures et lecture Firestore) :
-// on la reporte pendant la saisie du code et les animations pour ne pas les figer.
 static bool surveillancePossible() {
     const State state = getCurrentState();
     return state == State::NON_ENREGISTRE || state == State::OUVERT || state == State::FERME;
@@ -127,14 +125,13 @@ void setup() {
     tempInit();
     mouvementInit();
     nfcInit();
-    startStateMachine();   // NON_ENREGISTRE : servo ouvert, DEL 1, "----"
+    startStateMachine();
 
     // Réseau ensuite : WiFi, puis heure NTP, puis Firebase
     connectToWiFi();
     syncTime();
     connectToFirebase();
 
-    // Première lecture de coffres/{ID_COFFRE} : OUVERT s'il existe, sinon reste NON_ENREGISTRE
     surveillance();
     lastSurveillanceTime = millis();
 }
@@ -148,7 +145,6 @@ void loop() {
 
     switch (getCurrentState()) {
         case State::NON_ENREGISTRE:
-            // A : aucun effet. Le passage à OUVERT se fera à la relecture de coffres/{id}.
             break;
 
         case State::OUVERT:
@@ -162,8 +158,7 @@ void loop() {
             // Le lecteur NFC (jusqu'à 100 ms) n'est interrogé que dans cet état
             if (nfcLireUid(uidHex)) {
                 Serial.println("Badge : " + uidHex);
-                // Le document est relu à chaque présentation : une modification dans l'application
-                // s'applique immédiatement
+
                 switch (readBadge(uidHex)) {
                     case BadgeStatus::AUTORISE:
                         relireCoffre();   // code à jour avant la saisie
@@ -224,7 +219,7 @@ void loop() {
         logEvent(EVENT_MOUVEMENT);      // événement au début de la séquence
     }
 
-    // Surveillance de la température et relecture de la configuration, toutes les 60 s
+    // Surveillance de la température et relecture de la configuration, toutes les 30 s
     if (millis() - lastSurveillanceTime >= SURVEILLANCE_INTERVAL_MS && surveillancePossible()) {
         lastSurveillanceTime = millis();
         surveillance();

@@ -1,4 +1,3 @@
-//Acces Firestore pour la collection evenements.
 //where - orderBy - limit : https://firebase.google.com/docs/firestore/query-data/queries
 //getDocs : https://firebase.google.com/docs/firestore/query-data/get-data
 import {
@@ -18,7 +17,6 @@ const toEvenement = (id: string, data: Omit<Evenement, "id">): Evenement => ({
   badge: data.badge,
   horodatage: data.horodatage ?? null,
 });
-// retourne liste du types evenement.ts
 export async function getEvenements(
   filtres: { coffre?: string; type?: TypeEvenement } = {}
 ): Promise<Evenement[]> {
@@ -30,8 +28,6 @@ export async function getEvenements(
   const snap = await getDocs(query(evenementsCollection(), ...contraintes));
   return snap.docs.map((d) => toEvenement(d.id, d.data() as Omit<Evenement, "id">));
 }
-// retourne type EtatCoffre de coffre.ts 
-// retourne le index 0 de la liste de evenements filtrée par coffreId et type OUVERTURE ou FERMETURE
 export async function getEtatCoffre(coffreId: string): Promise<EtatCoffre> {
   const q = query(
     evenementsCollection(),
@@ -45,7 +41,6 @@ export async function getEtatCoffre(coffreId: string): Promise<EtatCoffre> {
   const dernier = snap.docs[0].data() as { type: TypeEvenement };
   return dernier.type === "FERMETURE" ? "ferme" : "ouvert";
 }
-// retourne une liste du type BadgeInconnu de badge.ts
 export async function getBadgesInconnus(uidsEnregistres: string[]): Promise<BadgeInconnu[]> {
   const q = query(
     evenementsCollection(),

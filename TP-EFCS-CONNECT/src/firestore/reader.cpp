@@ -2,11 +2,20 @@
 #include "firestore/auth.h"
 #include "secrets.h"
 
-// Le document Firestore est renvoyé en JSON (API REST) :
-// { "fields": { "code": { "stringValue": "2705" }, "tempMin": { "integerValue": "15" }, ... } }
+// Lit un champ texte. Retourne false s'il est absent.
+static bool readText(FirebaseJson& json, const String& field, String& value) {
+    FirebaseJsonData data;
+    json.get(data, "fields/" + field + "/stringValue");
+    if (!data.success) {
+        return false;
+    }
 
-// Lit un champ numérique : l'application peut l'avoir enregistré en entier
-// (integerValue, renvoyé sous forme de texte "15") ou en décimal (doubleValue).
+    value = data.to<String>();
+    return true;
+}
+
+// Lit un champ numérique. L'application peut l'avoir enregistré
+// en décimal (doubleValue) ou en entier (integerValue, envoyé comme du texte "15").
 static bool readNumber(FirebaseJson& json, const String& field, float& value) {
     FirebaseJsonData data;
     json.get(data, "fields/" + field + "/doubleValue");
@@ -16,18 +25,20 @@ static bool readNumber(FirebaseJson& json, const String& field, float& value) {
     if (!data.success) {
         return false;
     }
+
     value = data.to<String>().toFloat();
     return true;
 }
 
-// Lit un document. Retourne NOT_FOUND si Firestore répond 404.
+// Télécharge un document (ex. "badges/04A1B2C3") dans json
 static ReadResult getDocument(const String& path, FirebaseJson& json) {
     if (!Firebase.ready()) {
         Serial.println("Firestore : token non pret, lecture impossible");
         return ReadResult::ERROR;
     }
 
-    if (!Firebase.Firestore.getDocument(&fbdo, PROJECT_ID, "", path.c_str(), "")) {
+    bool success = Firebase.Firestore.getDocument(&fbdo, PROJECT_ID, "", path.c_str(), "");
+    if (!success) {
         if (fbdo.httpCode() == 404) {
             return ReadResult::NOT_FOUND;
         }
@@ -41,18 +52,16 @@ static ReadResult getDocument(const String& path, FirebaseJson& json) {
 
 ReadResult readCoffre(CoffreConfig& config) {
     FirebaseJson json;
-    const ReadResult result = getDocument(String("coffres/") + ID_COFFRE, json);
+    ReadResult result = getDocument(String("coffres/") + ID_COFFRE, json);
     if (result != ReadResult::FOUND) {
         return result;
     }
 
-    FirebaseJsonData data;
-    json.get(data, "fields/code/stringValue");
-    if (!data.success) {
+    String code;
+    if (!readText(json, "code", code)) {
         Serial.println("Firestore : champ 'code' absent du coffre");
         return ReadResult::ERROR;
     }
-    const String code = data.to<String>();
 
     float tempMin = 0;
     float tempMax = 0;
@@ -61,17 +70,39 @@ ReadResult readCoffre(CoffreConfig& config) {
         return ReadResult::ERROR;
     }
 
+    // Tout est valide : on remplace l'ancienne configuration
     config.code = code;
     config.tempMin = tempMin;
     config.tempMax = tempMax;
+
     // Le code n'est jamais affiché dans le moniteur série
     Serial.printf("Coffre lu : limites %.1f a %.1f C\n", tempMin, tempMax);
     return ReadResult::FOUND;
 }
 
+// Vrai si ID_COFFRE se trouve dans la liste "coffres" du badge
+static bool badgeOpensThisCoffre(FirebaseJson& json) {
+    FirebaseJsonData data;
+    int index = 0;
+
+    while (true) {
+        String path = "fields/coffres/arrayValue/values/[" + String(index) + "]/stringValue";
+        json.get(data, path);
+
+        if (!data.success) {
+            return false;   // fin de la liste : coffre non trouvé
+        }
+        if (data.to<String>() == ID_COFFRE) {
+            return true;
+        }
+        index++;
+    }
+}
+
 BadgeStatus readBadge(const String& uid) {
     FirebaseJson json;
-    const ReadResult result = getDocument("badges/" + uid, json);
+    ReadResult result = getDocument("badges/" + uid, json);
+
     if (result == ReadResult::NOT_FOUND) {
         return BadgeStatus::INCONNU;
     }
@@ -82,19 +113,13 @@ BadgeStatus readBadge(const String& uid) {
     // Un badge inactif est refusé partout
     FirebaseJsonData data;
     json.get(data, "fields/actif/booleanValue");
-    if (!data.success || !data.to<bool>()) {
+    bool isActive = data.success && data.to<bool>();
+    if (!isActive) {
         return BadgeStatus::REFUSE;
     }
 
-    // Parcourt la liste "coffres" jusqu'à trouver ce coffre
-    for (int i = 0;; i++) {
-        json.get(data, "fields/coffres/arrayValue/values/[" + String(i) + "]/stringValue");
-        if (!data.success) {
-            break;   // fin de la liste
-        }
-        if (data.to<String>() == ID_COFFRE) {
-            return BadgeStatus::AUTORISE;
-        }
+    if (badgeOpensThisCoffre(json)) {
+        return BadgeStatus::AUTORISE;
     }
     return BadgeStatus::REFUSE;
 }

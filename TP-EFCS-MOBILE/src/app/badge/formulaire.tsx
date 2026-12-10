@@ -41,7 +41,6 @@ export default function BadgeFormScreen() {
   const [soumission, setSoumission] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  // Charge la liste des coffres, puis le badge s'il existe déjà
   useEffect(() => {
     async function chargerFormulaire() {
       try {
@@ -74,7 +73,6 @@ export default function BadgeFormScreen() {
     chargerFormulaire();
   }, [uid, estNouveau]);
 
-  // Coche ou décoche un coffre
   function basculerCoffre(coffreId: string) {
     if (coffresAutorises.includes(coffreId)) {
       setCoffresAutorises(coffresAutorises.filter((id) => id !== coffreId));
@@ -110,7 +108,6 @@ export default function BadgeFormScreen() {
       }
       router.back();
     } catch (error) {
-      // BadgesError = aucun coffre coché (voir badgesService)
       if (error instanceof BadgesError) {
         setErreur("Cochez au moins un coffre.");
       } else {
@@ -136,7 +133,6 @@ export default function BadgeFormScreen() {
     }
   }
 
-  // Demande une confirmation avant de supprimer
   function confirmerSuppression() {
     Alert.alert(
       "Supprimer le badge",

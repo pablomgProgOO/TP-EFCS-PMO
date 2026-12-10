@@ -1,6 +1,4 @@
 // Machine à états reprise du TP2 (coffre-fort d'hôtel) et adaptée à l'EFCS :
-// les états de programmation du code sont retirés (le code vient de Firestore),
-// les états NON_ENREGISTRE, SAISIE_CODE et le délai d'inactivité sont ajoutés.
 #include "stateMachine/stateMachine.h"
 #include "constant/constants.h"
 #include "display/display.h"
@@ -8,19 +6,27 @@
 #include "servo/servo.h"
 #include "led/led.h"
 
-// DEL 1 = coffre ouvert, DEL 2 = coffre fermé, DEL 3 = coffre jumelé
-static const int LED_OUVERT = GREEN_LED;
-// DEL 2 = RED_LED : pilotée par setRedLedBase() du module led, car elle clignote aussi lors des alertes
-static const int LED_JUMELE = WHITE_LED;
-
 static State currentState = State::NON_ENREGISTRE;
 
-static int entryDigit = 0;
-static int entryPosition = 0;
-static int entryCode[4] = {0, 0, 0, 0};
+static int entryCode[CODE_LENGTH];   // chiffres déjà confirmés
+static int entryDigit = 0;           // chiffre affiché en ce moment
+static int entryPosition = 0;        // position du chiffre (0 = à gauche)
 static unsigned long lastActivityTime = 0;
 
-static void startEntry();
+static void setStatusLeds(bool led1Ouvert, bool led2Ferme, bool led3Jumele) {
+    setGreenLed(led1Ouvert);
+    setRedLedBase(led2Ferme);
+    setWhiteLed(led3Jumele);
+}
+
+// L'afficheur est vidé, puis le premier chiffre apparaît à gauche avec la valeur 0
+static void startEntry() {
+    entryDigit = 0;
+    entryPosition = 0;
+    lastActivityTime = millis();
+    clearDisplay();
+    displayDigit(entryDigit, entryPosition);
+}
 
 void enterState(State newState) {
     currentState = newState;
@@ -30,27 +36,21 @@ void enterState(State newState) {
             openServo();
             matrixClear();
             displayDashes();
-            digitalWrite(LED_OUVERT, HIGH);
-            setRedLedBase(false);   // DEL 2 : passe par le module led (elle peut clignoter)
-            digitalWrite(LED_JUMELE, LOW);
+            setStatusLeds(true, false, false);
             break;
 
         case State::OUVERT:
             openServo();
             matrixClear();
             clearDisplay();
-            digitalWrite(LED_OUVERT, HIGH);
-            setRedLedBase(false);
-            digitalWrite(LED_JUMELE, HIGH);
+            setStatusLeds(true, false, true);
             break;
 
         case State::FERME:
             closeServo();
             matrixRed();
             clearDisplay();
-            digitalWrite(LED_OUVERT, LOW);
-            setRedLedBase(true);
-            digitalWrite(LED_JUMELE, HIGH);
+            setStatusLeds(false, true, true);
             break;
 
         case State::ANIM_ACCEPTE:
@@ -70,11 +70,6 @@ void enterState(State newState) {
 }
 
 void startStateMachine() {
-    entryDigit = 0;
-    entryPosition = 0;
-    for (int i = 0; i < 4; i++) {
-        entryCode[i] = 0;
-    }
     enterState(State::NON_ENREGISTRE);
 }
 
@@ -86,31 +81,25 @@ bool isSafeClosed() {
     return currentState != State::NON_ENREGISTRE && currentState != State::OUVERT;
 }
 
-// L'afficheur est vide, puis le premier chiffre apparaît à gauche avec la valeur 0
-static void startEntry() {
-    entryDigit = 0;
-    entryPosition = 0;
-    lastActivityTime = millis();
-    clearDisplay();
-    displayDigit(entryDigit, entryPosition);
-}
-
 bool updateEntry(bool buttonAPressed, bool buttonBPressed) {
+    // Tout appui repousse le délai d'inactivité
     if (buttonAPressed || buttonBPressed) {
-        lastActivityTime = millis();   // tout appui repousse le délai d'inactivité
+        lastActivityTime = millis();
     }
 
+    // A : chiffre suivant (après 9, on revient à 0)
     if (buttonAPressed) {
-        entryDigit = (entryDigit + 1) % 10;   // après 9, on revient à 0
+        entryDigit = (entryDigit + 1) % 10;
         displayDigit(entryDigit, entryPosition);
     }
 
+    // B : on garde le chiffre et on passe à la position suivante
     if (buttonBPressed) {
         entryCode[entryPosition] = entryDigit;
         entryPosition++;
 
-        if (entryPosition == 4) {
-            return true;
+        if (entryPosition == CODE_LENGTH) {
+            return true;   // les 4 chiffres sont saisis
         }
 
         entryDigit = 0;
@@ -121,11 +110,13 @@ bool updateEntry(bool buttonAPressed, bool buttonBPressed) {
 }
 
 bool entryMatchesCode(const String& code) {
-    if (code.length() != 4) {
+    if (code.length() != CODE_LENGTH) {
         return false;
     }
-    for (int i = 0; i < 4; i++) {
-        if (entryCode[i] != code[i] - '0') {
+
+    for (int i = 0; i < CODE_LENGTH; i++) {
+        int expectedDigit = code[i] - '0';
+        if (entryCode[i] != expectedDigit) {
             return false;
         }
     }

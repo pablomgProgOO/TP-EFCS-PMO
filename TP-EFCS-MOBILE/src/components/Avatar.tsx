@@ -1,6 +1,5 @@
 import React from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
-//Si il n'y a pas d'uri on affiche les initiales dans un cercle bleu
 type AvatarProps = {
   uri: string | null;
   initials: string;

@@ -29,7 +29,6 @@ function lireNombre(texte: string): number | null {
 }
 
 export default function CoffreFormScreen() {
-  // id présent dans l'URL = modification d'un coffre existant, sinon = ajout
   const { id } = useLocalSearchParams<{ id?: string }>();
   const estModification = Boolean(id);
 
@@ -42,7 +41,6 @@ export default function CoffreFormScreen() {
   const [soumission, setSoumission] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  // En modification : on remplit le formulaire avec le coffre existant
   useEffect(() => {
     if (!id) return;
 
@@ -69,7 +67,6 @@ export default function CoffreFormScreen() {
     chargerCoffre(id);
   }, [id]);
 
-  // Vérifie les champs. Retourne le message d'erreur, ou null si tout est valide.
   function validerChamps(): string | null {
     if (!identifiant.trim()) {
       return "L'identifiant du coffre est obligatoire.";
@@ -118,7 +115,6 @@ export default function CoffreFormScreen() {
       }
       router.back();
     } catch (error) {
-      // CoffresError = l'identifiant est déjà utilisé (voir ajouterCoffre)
       if (error instanceof CoffresError) {
         setErreur("Un coffre avec cet identifiant est déjà enregistré.");
       } else {
