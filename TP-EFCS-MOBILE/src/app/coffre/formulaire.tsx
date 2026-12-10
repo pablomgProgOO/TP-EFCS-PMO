@@ -19,100 +19,107 @@ import {
   modifierCoffre,
 } from "../../services/coffresService";
 
+// Transforme le texte saisi en nombre ("21,5" ou "21.5" -> 21.5).
+// Retourne null si ce n'est pas un nombre.
+function lireNombre(texte: string): number | null {
+  if (!texte.trim()) return null;
+
+  const nombre = Number(texte.replace(",", "."));
+  return isNaN(nombre) ? null : nombre;
+}
+
 export default function CoffreFormScreen() {
+  // id présent dans l'URL = modification d'un coffre existant, sinon = ajout
   const { id } = useLocalSearchParams<{ id?: string }>();
+  const estModification = Boolean(id);
+
   const [identifiant, setIdentifiant] = useState(id ?? "");
   const [nom, setNom] = useState("");
   const [code, setCode] = useState("");
   const [tempMinTexte, setTempMinTexte] = useState("");
   const [tempMaxTexte, setTempMaxTexte] = useState("");
-  const [chargement, setChargement] = useState(Boolean(id));
+  const [chargement, setChargement] = useState(estModification);
   const [soumission, setSoumission] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
+  // En modification : on remplit le formulaire avec le coffre existant
   useEffect(() => {
     if (!id) return;
 
-    let actif = true;
-    const chargerCoffre = async () => {
+    async function chargerCoffre(idCoffre: string) {
       try {
-        const coffre = await getCoffre(id);
-        if (!actif) return;
+        const coffre = await getCoffre(idCoffre);
         if (!coffre) {
           setErreur("Le coffre demandé n'existe pas.");
           return;
         }
+
         setIdentifiant(coffre.id);
         setNom(coffre.nom);
         setCode(coffre.code);
         setTempMinTexte(String(coffre.tempMin));
         setTempMaxTexte(String(coffre.tempMax));
       } catch {
-        if (actif) {
-          setErreur("Impossible de charger le coffre. Vérifiez votre connexion.");
-        }
+        setErreur("Impossible de charger le coffre. Vérifiez votre connexion.");
       } finally {
-        if (actif) setChargement(false);
+        setChargement(false);
       }
-    };
+    }
 
-    void chargerCoffre();
-    return () => {
-      actif = false;
-    };
+    chargerCoffre(id);
   }, [id]);
 
-  const valider = (): { idCoffre: string; input: CoffreInput } | null => {
-    const idCoffre = (id ?? identifiant).trim();
-    if (!idCoffre) {
-      setErreur("L'identifiant du coffre est obligatoire.");
-      return null;
+  // Vérifie les champs. Retourne le message d'erreur, ou null si tout est valide.
+  function validerChamps(): string | null {
+    if (!identifiant.trim()) {
+      return "L'identifiant du coffre est obligatoire.";
     }
     if (!nom.trim()) {
-      setErreur("Le nom du coffre est obligatoire.");
-      return null;
+      return "Le nom du coffre est obligatoire.";
     }
     if (!/^\d{4}$/.test(code)) {
-      setErreur("Le code doit contenir exactement 4 chiffres.");
-      return null;
+      return "Le code doit contenir exactement 4 chiffres.";
     }
 
-    const tempMin = Number(tempMinTexte.replace(",", "."));
-    const tempMax = Number(tempMaxTexte.replace(",", "."));
-    if (!tempMinTexte.trim() || isNaN(tempMin)) {
-      setErreur("La température minimale doit être un nombre.");
-      return null;
+    const tempMin = lireNombre(tempMinTexte);
+    const tempMax = lireNombre(tempMaxTexte);
+    if (tempMin === null) {
+      return "La température minimale doit être un nombre.";
     }
-    if (!tempMaxTexte.trim() || isNaN(tempMax)) {
-      setErreur("La température maximale doit être un nombre.");
-      return null;
+    if (tempMax === null) {
+      return "La température maximale doit être un nombre.";
     }
     if (tempMin >= tempMax) {
-      setErreur("La température minimale doit être inférieure à la température maximale.");
-      return null;
+      return "La température minimale doit être inférieure à la température maximale.";
     }
 
-    return {
-      idCoffre,
-      input: { nom: nom.trim(), code, tempMin, tempMax },
-    };
-  };
+    return null;
+  }
 
-  const enregistrer = async () => {
-    setErreur(null);
-    const valeurs = valider();
-    if (!valeurs) return;
+  async function enregistrer() {
+    const messageErreur = validerChamps();
+    setErreur(messageErreur);
+    if (messageErreur) return;
+
+    const idCoffre = identifiant.trim();
+    const coffre: CoffreInput = {
+      nom: nom.trim(),
+      code,
+      tempMin: lireNombre(tempMinTexte)!,   // déjà vérifiés dans validerChamps
+      tempMax: lireNombre(tempMaxTexte)!,
+    };
 
     setSoumission(true);
     try {
-      if (id) {
-        await modifierCoffre(valeurs.idCoffre, valeurs.input);
+      if (estModification) {
+        await modifierCoffre(idCoffre, coffre);
       } else {
-        await ajouterCoffre(valeurs.idCoffre, valeurs.input);
+        await ajouterCoffre(idCoffre, coffre);
       }
       router.back();
-    } catch (e) {
-      if (e instanceof CoffresError) {
+    } catch (error) {
+      // CoffresError = l'identifiant est déjà utilisé (voir ajouterCoffre)
+      if (error instanceof CoffresError) {
         setErreur("Un coffre avec cet identifiant est déjà enregistré.");
       } else {
         setErreur("Impossible d'enregistrer le coffre. Vérifiez votre connexion.");
@@ -120,7 +127,7 @@ export default function CoffreFormScreen() {
     } finally {
       setSoumission(false);
     }
-  };
+  }
 
   if (chargement) {
     return <ActivityIndicator style={styles.loader} size="large" />;
@@ -131,12 +138,15 @@ export default function CoffreFormScreen() {
       style={styles.flex}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
         <FormInput
           label="Identifiant"
-          value={id ?? identifiant}
+          value={identifiant}
           onChangeText={setIdentifiant}
-          editable={!id}
+          editable={!estModification}   // l'identifiant ne peut pas changer
           autoCapitalize="none"
           autoCorrect={false}
         />
@@ -172,7 +182,9 @@ export default function CoffreFormScreen() {
           {soumission ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.buttonText}>{id ? "Enregistrer" : "Ajouter le coffre"}</Text>
+            <Text style={styles.buttonText}>
+              {estModification ? "Enregistrer" : "Ajouter le coffre"}
+            </Text>
           )}
         </Pressable>
       </ScrollView>
@@ -181,9 +193,16 @@ export default function CoffreFormScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  container: { padding: 20, paddingBottom: 48 },
-  loader: { flex: 1 },
+  flex: {
+    flex: 1,
+  },
+  container: {
+    padding: 20,
+    paddingBottom: 48,
+  },
+  loader: {
+    flex: 1,
+  },
   button: {
     alignItems: "center",
     backgroundColor: "#2563eb",
@@ -191,6 +210,11 @@ const styles = StyleSheet.create({
     marginTop: 16,
     padding: 14,
   },
-  disabledButton: { opacity: 0.7 },
-  buttonText: { color: "#fff", fontWeight: "700" },
+  disabledButton: {
+    opacity: 0.7,
+  },
+  buttonText: {
+    color: "#fff",
+    fontWeight: "700",
+  },
 });

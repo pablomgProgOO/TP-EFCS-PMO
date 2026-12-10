@@ -7,14 +7,20 @@ type EvenementItemProps = {
   nomPersonne?: string;
 };
 
+const VERT = "#2e7d32";
+const GRIS = "#444";
+const ROUGE = "#b00020";
+const ORANGE = "#ed6c02";
+
+// Couleur de chaque type d'événement
 const COULEURS_EVENEMENT: Record<TypeEvenement, string> = {
-  OUVERTURE: "#2e7d32",
-  FERMETURE: "#444",
-  BADGE_INCONNU: "#b00020",
-  BADGE_REFUSE: "#b00020",
-  CODE_ERRONE: "#b00020",
-  TEMP_ALERTE: "#ed6c02",
-  MOUVEMENT: "#ed6c02",
+  OUVERTURE: VERT,
+  FERMETURE: GRIS,
+  BADGE_INCONNU: ROUGE,
+  BADGE_REFUSE: ROUGE,
+  CODE_ERRONE: ROUGE,
+  TEMP_ALERTE: ORANGE,
+  MOUVEMENT: ORANGE,
 };
 
 export default function EvenementItem({
@@ -22,21 +28,17 @@ export default function EvenementItem({
   nomCoffre,
   nomPersonne,
 }: EvenementItemProps) {
+  const couleur = COULEURS_EVENEMENT[evenement.type];
+  const titre = LABELS_EVENEMENT[evenement.type];
+  const date =
+    evenement.horodatage?.toDate().toLocaleString("fr-CA") ?? "Date inconnue";
+
   return (
-    <View
-      style={[
-        styles.container,
-        { borderLeftColor: COULEURS_EVENEMENT[evenement.type] },
-      ]}
-    >
-      <Text style={[styles.type, { color: COULEURS_EVENEMENT[evenement.type] }]}>
-        {LABELS_EVENEMENT[evenement.type]}
-      </Text>
+    <View style={[styles.container, { borderLeftColor: couleur }]}>
+      <Text style={[styles.type, { color: couleur }]}>{titre}</Text>
       <Text>Coffre : {nomCoffre}</Text>
       {nomPersonne && <Text>Personne : {nomPersonne}</Text>}
-      <Text>
-        {evenement.horodatage?.toDate().toLocaleString("fr-CA") ?? "Date inconnue"}
-      </Text>
+      <Text>{date}</Text>
     </View>
   );
 }
@@ -50,5 +52,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     padding: 12,
   },
-  type: { fontSize: 16, fontWeight: "700" },
+  type: {
+    fontSize: 16,
+    fontWeight: "700",
+  },
 });
